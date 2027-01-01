@@ -11,12 +11,14 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("ILUHIN · Microsoft 365")]
 [assembly: AssemblyProduct("Выборочная установка Microsoft 365")]
-[assembly: AssemblyCopyright("© 2027 iluh.in")]
-[assembly: AssemblyVersion("1.2.0.0")]
+[assembly: AssemblyCopyright("© 2027 365 Installer • Разработка @iluhin • v"+Iluhin.Window.Release)]
+[assembly: AssemblyVersion(Iluhin.Window.Release+".0")]
 
 namespace Iluhin {
     partial class Window : Form {
         const int W=852,H=666;
+        internal const string Release="1.2.0";
+        const string Author="@iluhin", AuthorUrl="https://iluh.in/";
         static string[] Descriptions { get {return new string[]{Ui.T("Документы","Documents"),Ui.T("Таблицы","Spreadsheets"),Ui.T("Презентации","Presentations"),Ui.T("Классическая почта","Classic mail"),Ui.T("Заметки","Notes"),Ui.T("Базы данных","Databases")};} }
         readonly Plan plan=new Plan();
         readonly ToolTip hint=new ToolTip{InitialDelay=380,ReshowDelay=100};
@@ -24,7 +26,7 @@ namespace Iluhin {
         readonly float zoom;
         bool light,busy;
         string conflict;
-        Button install,export,open,selectAll,info,theme,language,media,minimize,close;
+        Button install,export,open,selectAll,info,theme,language,media,minimize,close,authorLink;
         readonly Button[] tiles=new Button[6];
         readonly Button[] fields=new Button[3];
         Color Ink { get {return Hex(light ? "16171a":"f1efea");} }
@@ -137,6 +139,21 @@ namespace Iluhin {
                     g.FillPath(gradient,path);
             }
         }
+        void Footer(Graphics g) {
+            string credit="© 2027 365 Installer • "+Ui.T("Разработка","Developed by");
+            string version="• v"+Release;
+            using(var normal=new Font(Typeface,12,FontStyle.Regular,GraphicsUnit.Pixel))
+            using(var bold=new Font(Typeface,12,FontStyle.Bold,GraphicsUnit.Pixel))
+            using(var format=StringFormat.GenericTypographic) {
+                float left=g.MeasureString(credit,normal,1000,format).Width;
+                float right=g.MeasureString(version,normal,1000,format).Width;
+                float link=g.MeasureString(Author,bold,1000,format).Width+10;
+                float x=(W-left-link-right)/2;
+                Label(g,credit,x,644,left+4,12,Soft);
+                authorLink.Bounds=Rectangle.FromLTRB(Px(x+left),Px(631),Px(x+left+link),Px(657));
+                Label(g,version,x+left+link,644,right+4,12,Soft);
+            }
+        }
         void Backdrop() {
             var old=BackgroundImage;
             var bmp=new Bitmap(ClientSize.Width,ClientSize.Height);
@@ -168,8 +185,7 @@ namespace Iluhin {
                 Label(g,plan.Existing ? Ui.T("Выберите нужные приложения Office","Choose which Office apps to keep") :
                     Ui.T("Выберите приложения для установки","Choose apps to install"),36,151,338,17,Soft);
                 ImageAt(g,"m365_48x1",493,50,123,123);
-                Label(g,"© 2027 iluh.in    ·    v"+typeof(Window).Assembly.GetName().Version.ToString(3),
-                    0,644,W,12,Soft,false,true);
+                Footer(g);
                 Line(g,Edge,1,36,540,816,540);
                 using(var p=new Pen(Edge,1)) g.DrawRectangle(p,0,0,W-1,H-1);
             }
@@ -318,6 +334,17 @@ namespace Iluhin {
             theme=Add(Ui.T("Сменить тему","Switch theme"),693,13,38,38,()=>{ light=!light; Backdrop(); },(g,h)=>HeaderButton(g,0,h));
             minimize=Add(Ui.T("Свернуть","Minimize"),755,13,38,38,()=>WindowState=FormWindowState.Minimized,(g,h)=>HeaderButton(g,1,h));
             close=Add(Ui.T("Закрыть","Close"),797,13,38,38,Close,(g,h)=>HeaderButton(g,2,h));
+            authorLink=Add(Author,0,631,65,26,()=>{
+                try {Process.Start(new ProcessStartInfo(AuthorUrl){UseShellExecute=true});}
+                catch(Exception ex) {Report(ex.Message,true,AuthorUrl);}
+            },(g,h)=>{
+                float w=authorLink.Width/zoom;
+                Label(g,Author,0,13,w,12,h?Ink:Highlight,true,true);
+                if(h) Line(g,Highlight,1,5,21,(int)w-5,21);
+            });
+            authorLink.AccessibleRole=AccessibleRole.Link;
+            authorLink.AccessibleDescription=AuthorUrl;
+            hint.SetToolTip(authorLink,AuthorUrl);
             MouseDown+=(s,e)=>{if(Windows && e.Button==MouseButtons.Left) {
                 ReleaseCapture(); SendMessage(Handle,0xA1,new IntPtr(2),IntPtr.Zero);
             }};
