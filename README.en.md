@@ -2,7 +2,7 @@
   <a href="README.md">Русский</a>　·　<strong>English</strong>
 </p>
 
-![365 Installer — choose which Microsoft 365 apps to install on Windows](docs/images/cover-en.svg)
+![365 Installer — choose which Microsoft 365 apps to install on Windows](docs/images/365-installer-en.svg)
 
 <p align="center">
   <a href="https://github.com/iluhin/365-installer/releases/download/v1.2.1/ILUHIN-365-1.2.1.exe"><img src="https://img.shields.io/badge/Download_EXE-v1.2.1-ffb627?style=for-the-badge&amp;labelColor=252529" alt="Download the v1.2.1 EXE"></a>

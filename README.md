@@ -2,7 +2,7 @@
   <strong>Русский</strong>　·　<a href="README.en.md">English</a>
 </p>
 
-![365 Installer — выборочная установка Microsoft 365 для Windows](docs/images/cover-ru.svg)
+![365 Installer — выборочная установка Microsoft 365 для Windows](docs/images/365-installer-ru.svg)
 
 <p align="center">
   <a href="https://github.com/iluhin/365-installer/releases/download/v1.2.1/ILUHIN-365-1.2.1.exe"><img src="https://img.shields.io/badge/Скачать_EXE-v1.2.1-ffb627?style=for-the-badge&amp;labelColor=252529" alt="Скачать EXE версии 1.2.1"></a>
