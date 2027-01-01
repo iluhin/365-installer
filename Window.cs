@@ -12,7 +12,7 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("ILUHIN · Microsoft 365")]
 [assembly: AssemblyProduct("Выборочная установка Microsoft 365")]
-[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.0.1.0")]
 
 namespace Iluhin {
     class Window : Form {
@@ -45,7 +45,7 @@ namespace Iluhin {
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
                 if(args.Length>0) return Install.Run(Plan.Parse(args));
-                using(var window=new Window()) Application.Run(window);
+                using(var window=new Window(Inventory.Scan())) Application.Run(window);
                 return 0;
             } catch(Exception ex) {
                 MessageBox.Show(ex.Message,Install.Title,MessageBoxButtons.OK,MessageBoxIcon.Error);
@@ -57,23 +57,34 @@ namespace Iluhin {
         class Tile : Button {
             public Action<Graphics,bool> Render;
             public float ScaleFactor;
-            bool hover;
             public Tile() {
-                SetStyle(ControlStyles.SupportsTransparentBackColor|ControlStyles.UserPaint|ControlStyles.OptimizedDoubleBuffer,true);
                 FlatStyle=FlatStyle.Flat; FlatAppearance.BorderSize=0;
-                UseVisualStyleBackColor=false; BackColor=Color.Transparent;
-                FlatAppearance.MouseDownBackColor=FlatAppearance.MouseOverBackColor=Color.Transparent;
+                UseVisualStyleBackColor=false;
+                SetStyle(ControlStyles.Opaque|ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|
+                    ControlStyles.OptimizedDoubleBuffer,true);
                 Cursor=Cursors.Hand;
             }
-            protected override void OnMouseEnter(EventArgs e) {base.OnMouseEnter(e); hover=true; Invalidate();}
-            protected override void OnMouseLeave(EventArgs e) {base.OnMouseLeave(e); hover=false; Invalidate();}
+            protected override void OnMouseEnter(EventArgs e) {base.OnMouseEnter(e); Invalidate();}
+            protected override void OnMouseLeave(EventArgs e) {base.OnMouseLeave(e); Invalidate();}
             protected override void OnPaint(PaintEventArgs e) {
                 var g=e.Graphics;
-                g.ScaleTransform(ScaleFactor,ScaleFactor);
-                Prepare(g);
-                Render(g,Enabled && hover);
-                if(Focused && ShowFocusCues) Box(g,3,3,Width/ScaleFactor-6,Height/ScaleFactor-6,12,
-                    Color.Transparent,Color.FromArgb(195,Color.DodgerBlue),2);
+                var state=g.Save();
+                try {
+                    // The WinForms back buffer can still hold another button's pixels.
+                    // Restore this tile in device pixels before drawing translucent layers.
+                    var bg=Parent==null ? null : Parent.BackgroundImage;
+                    if(bg==null) g.Clear(BackColor);
+                    else {
+                        g.InterpolationMode=InterpolationMode.NearestNeighbor;
+                        g.PixelOffsetMode=PixelOffsetMode.Half;
+                        g.DrawImage(bg,ClientRectangle,Bounds,GraphicsUnit.Pixel);
+                    }
+                    g.ScaleTransform(ScaleFactor,ScaleFactor);
+                    Prepare(g);
+                    Render(g,Enabled && ClientRectangle.Contains(PointToClient(MousePosition)));
+                    if(Focused && ShowFocusCues) Box(g,3,3,Width/ScaleFactor-6,Height/ScaleFactor-6,12,
+                        Color.Transparent,Color.FromArgb(195,Color.DodgerBlue),2);
+                } finally { g.Restore(state); }
             }
         }
         Button Add(string name,int x,int y,int w,int h,Action click,Action<Graphics,bool> paint) {
@@ -244,15 +255,14 @@ namespace Iluhin {
             }
         }
 
-        public Window() {
+        internal Window(Inventory inv,float? scale=null) {
             Text=Install.Title;
             FormBorderStyle=FormBorderStyle.None; StartPosition=FormStartPosition.CenterScreen;
             AutoScaleMode=AutoScaleMode.None; DoubleBuffered=true; BackgroundImageLayout=ImageLayout.None;
             var area=Screen.PrimaryScreen.WorkingArea;
-            using(var g=CreateGraphics()) zoom=Math.Min(g.DpiX/96f,Math.Min((area.Height-18f)/H,(area.Width-18f)/W));
+            using(var g=CreateGraphics()) zoom=scale ?? Math.Min(g.DpiX/96f,Math.Min((area.Height-18f)/H,(area.Width-18f)/W));
             ClientSize=new Size(Px(W),Px(H));
             if(Windows) Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
-            var inv=Inventory.Scan();
             conflict=inv.Conflict;
             if(inv.Found) {
                 plan.Product=inv.Product; plan.Existing=true; plan.Bits=inv.Bits; plan.Mask=inv.Mask;
