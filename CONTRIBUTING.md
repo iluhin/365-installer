@@ -4,6 +4,12 @@
 
 ## Windows
 
+[![Windows build](https://github.com/iluhin/365-installer/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/iluhin/365-installer/actions/workflows/windows.yml)
+
+GitHub Actions запускает тесты конфигурации, собирает EXE и проверяет его название на Windows Server 2022. Установка Office в этот процесс не входит.
+
+GitHub Actions runs configuration tests, builds the EXE and checks its product name on Windows Server 2022. This job does not install Office.
+
 В корне репозитория запустите команду в **cmd.exe** на Windows с .NET Framework 4.8. Скрипт использует системный компилятор C#, запускает проверки и собирает `dist\ILUHIN-365.exe`.
 
 Run this command in **cmd.exe** from the project root on Windows with .NET Framework 4.8. It uses the framework C# compiler, runs the checks and builds `dist\ILUHIN-365.exe`.
