@@ -154,7 +154,7 @@ namespace Iluhin {
                     if(Windows) popup.Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
                     popup.LayoutPanel(width,height,22,g=>{
                         Aura(g,485,0,275,Color.FromArgb(light?46:28,Hex("ffb627")));
-                        Logo(g,"m365_48x1",25,21,48);
+                        Logo(g,"app",25,21,48);
                         Label(g,confirm?Plan.Products[plan.Product]:"MICROSOFT 365",86,31,440,12,popup.Gold,true);
                         Label(g,title,85,56,440,23,popup.Ink,true);
                         if(confirm) {

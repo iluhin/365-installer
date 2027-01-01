@@ -11,6 +11,6 @@ dist\Tests.exe || exit /b 1
 "%CSC%" %opt% /target:winexe /out:dist\ILUHIN-365.exe /win32icon:assets\app.ico ^
  /res:assets\word.png,word.png /res:assets\excel.png,excel.png /res:assets\powerpoint.png,powerpoint.png ^
  /res:assets\outlook.png,outlook.png /res:assets\onenote.png,onenote.png /res:assets\access.png,access.png ^
- /res:assets\title.png,title.png /res:assets\darktext.png,darktext.png /res:assets\m365_48x1.png,m365_48x1.png ^
+ /res:assets\title.png,title.png /res:assets\darktext.png,darktext.png /res:assets\app.png,app.png ^
  Window.cs Office.cs Install.cs Progress.cs Panels.cs Media.cs Source.cs || exit /b 1
 echo Built dist\ILUHIN-365.exe

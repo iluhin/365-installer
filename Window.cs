@@ -9,15 +9,15 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
-[assembly: AssemblyTitle("ILUHIN · Microsoft 365")]
-[assembly: AssemblyProduct("Выборочная установка Microsoft 365")]
+[assembly: AssemblyTitle(Iluhin.Install.Title)]
+[assembly: AssemblyProduct(Iluhin.Install.Title)]
 [assembly: AssemblyCopyright("© 2027 365 Installer • Разработка @iluhin • v"+Iluhin.Window.Release)]
 [assembly: AssemblyVersion(Iluhin.Window.Release+".0")]
 
 namespace Iluhin {
     partial class Window : Form {
         const int W=852,H=666;
-        internal const string Release="1.2.0";
+        internal const string Release="1.2.1";
         const string Author="@iluhin", AuthorUrl="https://iluh.in/";
         static string[] Descriptions { get {return new string[]{Ui.T("Документы","Documents"),Ui.T("Таблицы","Spreadsheets"),Ui.T("Презентации","Presentations"),Ui.T("Классическая почта","Classic mail"),Ui.T("Заметки","Notes"),Ui.T("Базы данных","Databases")};} }
         readonly Plan plan=new Plan();
@@ -169,22 +169,11 @@ namespace Iluhin {
                         g.FillPie(brush,-360,-1000,2000,2000,i,5);
                 }
                 g.ResetClip();
-                // The square monogram and Oswald lettering follow iluh.in.
-                var state=g.Save();
-                g.TranslateTransform(32,16); g.ScaleTransform(.53f,.53f);
-                using(var b=new SolidBrush(Accent)) g.FillRectangle(b,6,6,9,9);
-                using(var b=new SolidBrush(Ink)) {
-                    g.FillPolygon(b,new[]{new Point(22,6),new Point(58,6),new Point(58,58),new Point(6,58),new Point(6,22),
-                        new Point(15,22),new Point(15,49),new Point(49,49),new Point(49,15),new Point(22,15)});
-                    g.FillPolygon(b,new[]{new Point(22,22),new Point(42,22),new Point(42,42),new Point(34,42),
-                        new Point(34,30),new Point(30,30),new Point(30,42),new Point(22,42)});
-                }
-                g.Restore(state);
-                Label(g,"iluh.in",74,33,90,19,Ink,true);
+                ImageAt(g,"app",36,15,35,35);
+                Label(g,Install.Title,82,33,240,19,Ink,true);
                 ImageAt(g,light ? "darktext":"title",34,78,364,48);
                 Label(g,plan.Existing ? Ui.T("Выберите нужные приложения Office","Choose which Office apps to keep") :
                     Ui.T("Выберите приложения для установки","Choose apps to install"),36,151,338,17,Soft);
-                ImageAt(g,"m365_48x1",493,50,123,123);
                 Footer(g);
                 Line(g,Edge,1,36,540,816,540);
                 using(var p=new Pen(Edge,1)) g.DrawRectangle(p,0,0,W-1,H-1);

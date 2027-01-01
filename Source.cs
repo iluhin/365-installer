@@ -19,7 +19,7 @@ namespace Iluhin {
                 box.StartPosition=FormStartPosition.CenterParent;
                 box.LayoutPanel(568,403,22,g=>{
                     Aura(g,485,0,270,Color.FromArgb(light?45:30,Accent));
-                    Logo(g,"m365_48x1",25,21,48);
+                    Logo(g,"app",25,21,48);
                     Label(g,box.Text,86,33,420,22,Ink,true);
                     Label(g,Plan.Editions[plan.Product]+"  ·  "+(plan.Existing?Ui.T("Текущие языки","Installed languages"):Plan.Languages[plan.Language])+
                         "  ·  "+plan.Bits+Ui.T(" бита","-bit"),87,60,449,14,Soft);

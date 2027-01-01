@@ -12,7 +12,7 @@ using System.Security.Principal;
 namespace Iluhin {
     internal static class Install {
         internal const string Source="https://officecdn.microsoft.com/pr/wsus/setup.exe";
-        internal const string Title="Microsoft 365  ·  iluh.in";
+        internal const string Title="365 Installer";
 
         // Windows Authenticode verification must succeed before inspecting the publisher.
         [StructLayout(LayoutKind.Sequential, CharSet=CharSet.Unicode)]
