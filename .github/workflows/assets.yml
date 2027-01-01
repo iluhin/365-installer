@@ -1,0 +1,31 @@
+name: Attach verified archives to draft releases
+on:
+  push:
+    branches: [release-assets]
+    paths: ['v*/SHA256SUMS.txt']
+permissions:
+  contents: write
+jobs:
+  attach:
+    if: github.repository == 'iluhin/365-installer' && github.actor == 'iluhin'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - name: Check archives and attach files to drafts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for tag in v1.0.1 v1.1.0 v1.2.0 v1.2.1; do
+            (
+              cd "$tag"
+              base="ILUHIN-365-${tag#v}"
+              sha256sum --strict -c SHA256SUMS.txt
+              unzip -p "$base.zip" ILUHIN-365.exe | cmp - "$base.exe"
+              test "$(gh release view "$tag" -R "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = true
+              gh release upload "$tag" -R "$GITHUB_REPOSITORY" "$base.exe" "$base.zip" SHA256SUMS.txt
+            )
+          done
