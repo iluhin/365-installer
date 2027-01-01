@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace Iluhin {
-    enum Step { Elevate, Confirm, Download, Verify, Prepare, OfficeDownload, Stream, Configure, Diagnose, Decision, Cleanup, Audit }
+    enum Step { Elevate, Confirm, Download, Verify, Prepare, OfficeDownload, Stream, Configure, Diagnose, Decision, Cleanup, Audit, Image, Mount }
 
     // One-way progress reports. Only the installer process's exit code triggers an audit.
     static class ProgressChannel {
@@ -19,11 +19,13 @@ namespace Iluhin {
             RegisterWindowMessage("iluh.in.365.Progress.1"):0;
 
         public static int Run(string[] args) {
-            if(args.Length!=7 || (args[6]!="0" && args[6]!="1")) throw new ArgumentException("Неверные параметры запуска.");
+            if(args.Length==9) Ui.English=args[7]=="1";
+            if(args.Length!=9 || (args[7]!="0" && args[7]!="1") ||
+               (args[8]!="-" && (args[8].Length!=1 || args[8][0]<'A' || args[8][0]>'Z')) || (args[6]!="0" && args[6]!="1")) throw new ArgumentException(Ui.T("Неверные параметры запуска.","Invalid launch parameters."));
             var plan=Plan.Parse(args.Take(5).ToArray());
             using(var owner=Process.GetProcessById(int.Parse(args[5]))) {
                 var hwnd=owner.MainWindowHandle;
-                return Install.Run(plan,args[6]=="1",(step,percent)=>{
+                return Install.Run(plan,args[6]=="1",args[8],(step,percent)=>{
                     if(hwnd!=IntPtr.Zero && Message!=0 && !owner.HasExited)
                         PostMessage(hwnd,Message,new IntPtr((int)step),new IntPtr(percent));
                 });
@@ -40,7 +42,7 @@ namespace Iluhin {
         protected override void WndProc(ref Message m) {
             if(busy && ProgressChannel.Message!=0 && m.Msg==ProgressChannel.Message) {
                 long code=m.WParam.ToInt64(), value=m.LParam.ToInt64();
-                if(code>=(int)Step.Confirm && code<=(int)Step.Cleanup && step!=Step.Audit && value>=-1 && value<=100)
+                if(code>=(int)Step.Confirm && code<=(int)Step.Cleanup && (int)step<=(int)Step.Cleanup && value>=-1 && value<=100)
                     SetStep((Step)code,(int)value);
                 return;
             }
@@ -49,36 +51,40 @@ namespace Iluhin {
         string Operation {
             get {
                 switch(step) {
-                    case Step.Elevate:return "Запрос прав";
-                    case Step.Confirm:return "Подтверждение";
-                    case Step.Download:return progress<0 ? "Загрузка ODT" : "Загрузка · "+progress+"%";
-                    case Step.Verify:return "Проверка подписи";
-                    case Step.Prepare:return "Подготовка";
-                    case Step.OfficeDownload:return "Загрузка Office";
-                    case Step.Diagnose:return "Диагностика";
-                    case Step.Decision:return "Ожидаем выбор";
+                    case Step.Image:return "IMG"+(progress<0?"…":"  ·  "+progress+"%");
+                    case Step.Mount:return Ui.T("Подключение","Mounting image");
+                    case Step.Elevate:return Ui.T("Запрос прав","Admin access");
+                    case Step.Confirm:return Ui.T("Подтверждение","Confirmation");
+                    case Step.Download:return progress<0 ? Ui.T("Загрузка ODT","Downloading ODT") : Ui.T("Загрузка · ","Download · ")+progress+"%";
+                    case Step.Verify:return Ui.T("Проверка подписи","Verifying signature");
+                    case Step.Prepare:return Ui.T("Подготовка","Preparing");
+                    case Step.OfficeDownload:return Ui.T("Загрузка Office","Getting Office");
+                    case Step.Diagnose:return Ui.T("Диагностика","Diagnostics");
+                    case Step.Decision:return Ui.T("Ожидаем выбор","Awaiting input");
                     case Step.Stream:
-                    case Step.Configure:return "Установка Office";
-                    case Step.Cleanup:return "Очистка";
-                    default:return "Проверка Office";
+                    case Step.Configure:return Ui.T("Установка Office","Installing Office");
+                    case Step.Cleanup:return Ui.T("Очистка","Cleaning up");
+                    default:return Ui.T("Проверка Office","Checking Office");
                 }
             }
         }
         string Detail {
             get {
                 switch(step) {
-                    case Step.Elevate:return "Подтвердите запрос прав администратора в окне Windows";
-                    case Step.Confirm:return "Проверьте выбранные приложения и подтвердите установку";
-                    case Step.Download:return "Скачиваем Office Deployment Tool с сервера Microsoft";
-                    case Step.Verify:return "Проверяем цифровую подпись и издателя установщика";
-                    case Step.Prepare:return "Готовим конфигурацию и список исключений";
-                    case Step.OfficeDownload:return "Скачиваем файлы Office. Это может занять несколько минут";
-                    case Step.Configure:return "Устанавливаем выбранные приложения из файлов на диске";
-                    case Step.Diagnose:return "Проверяем свободное место и доступность файлов Office";
-                    case Step.Decision:return "Выберите действие в окне диагностики";
-                    case Step.Stream:return "Microsoft загружает файлы и устанавливает приложения Office";
-                    case Step.Cleanup:return "Удаляем временные файлы установщика";
-                    default:return "Сверяем установленные приложения и исключения";
+                    case Step.Image:return Ui.T("Скачиваем образ Office с officecdn.microsoft.com","Downloading the Office image from officecdn.microsoft.com");
+                    case Step.Mount:return Ui.T("Подключаем образ в режиме чтения","Mounting the disk image as read-only");
+                    case Step.Elevate:return Ui.T("Подтвердите запрос прав администратора в окне Windows","Approve the Windows administrator prompt");
+                    case Step.Confirm:return Ui.T("Проверьте выбранные приложения и подтвердите установку","Review your selection and confirm installation");
+                    case Step.Download:return Ui.T("Скачиваем Office Deployment Tool с сервера Microsoft","Downloading the Office Deployment Tool from Microsoft");
+                    case Step.Verify:return Ui.T("Проверяем цифровую подпись и издателя установщика","Verifying the installer signature and publisher");
+                    case Step.Prepare:return Ui.T("Готовим конфигурацию и список исключений","Preparing configuration and exclusions");
+                    case Step.OfficeDownload:return Ui.T("Скачиваем файлы Office. Это может занять несколько минут","Downloading Office files. This may take a few minutes");
+                    case Step.Configure:return Ui.T("Устанавливаем выбранные приложения из файлов на диске","Installing selected apps from local media");
+                    case Step.Diagnose:return Ui.T("Проверяем свободное место и доступность файлов Office","Checking available space and Office file availability");
+                    case Step.Decision:return Ui.T("Выберите действие в окне диагностики","Choose an action in the diagnostics window");
+                    case Step.Stream:return Ui.T("Microsoft загружает файлы и устанавливает приложения Office","Microsoft is downloading and installing Office");
+                    case Step.Cleanup:return Ui.T("Удаляем временные файлы установщика","Removing temporary installation files");
+                    default:return Ui.T("Сверяем установленные приложения и исключения","Checking installed apps and update exclusions");
                 }
             }
         }
@@ -97,8 +103,13 @@ namespace Iluhin {
             }
         }
         void DrawProgress(Graphics g,bool primary) {
+            if(!primary && step==Step.Image) {
+                Label(g,Ui.T("Пауза","Pause"),0,16,161,15,Ink,true,true);
+                Label(g,elapsed.Elapsed.ToString(@"hh\:mm\:ss"),0,37,161,13,Soft,false,true);
+                return;
+            }
             if(!primary) {
-                Label(g,"Прошло",0,15,161,13,Soft,false,true);
+                Label(g,Ui.T("Прошло","Elapsed"),0,15,161,13,Soft,false,true);
                 Label(g,elapsed.Elapsed.ToString(elapsed.Elapsed.TotalHours<1 ? @"mm\:ss":@"hh\:mm\:ss"),0,37,161,18,Ink,true,true);
                 return;
             }
@@ -106,7 +117,7 @@ namespace Iluhin {
             using(var track=new Pen(Color.FromArgb(52,color),2.6f))
             using(var arc=new Pen(color,2.6f){StartCap=System.Drawing.Drawing2D.LineCap.Round,EndCap=System.Drawing.Drawing2D.LineCap.Round}) {
                 g.DrawEllipse(track,17,19,18,18);
-                bool measured=step==Step.Download && progress>=0;
+                bool measured=(step==Step.Download || step==Step.Image) && progress>=0;
                 g.DrawArc(arc,17,19,18,18,measured ? -90f:(float)(elapsed.Elapsed.TotalMilliseconds*.35%360),
                     measured ? Math.Max(5,progress*3.6f):110f);
             }
@@ -125,13 +136,15 @@ namespace Iluhin {
             }
             RefreshState();
         }
-        async void BeginInstall() {
+        async Task BeginInstall(string drive) {
             if(conflict!=null) {Report(conflict,true);return;}
-            if(busy || plan.Mask==0) return;
-            if(!Windows) {Report("Установка доступна только в Windows.",true);return;}
-            SetBusy(true);
+            if(plan.Mask==0) return;
+            if(!Windows) {Report(Ui.T("Установка доступна только в Windows.","Installation is available only on Windows."),true);return;}
+            // StartSource blocks duplicate clicks. A mounted image continues the same operation.
+            if(busy) SetStep(Step.Elevate);
+            else SetBusy(true);
             try {
-                string args=plan.Arguments+" "+Process.GetCurrentProcess().Id+(light ? " 1":" 0");
+                string args=plan.Arguments+" "+Process.GetCurrentProcess().Id+(light ? " 1":" 0")+(Ui.English?" 1 ":" 0 ")+drive;
                 var start=new ProcessStartInfo(Application.ExecutablePath,args) {
                     UseShellExecute=true,Verb="runas",WorkingDirectory=Environment.SystemDirectory,ErrorDialog=false
                 };
@@ -141,7 +154,7 @@ namespace Iluhin {
                     }
                 });
                 if(code==1 || code==2) return; // the worker displayed an error or the user cancelled
-                if(code!=0) throw new InvalidOperationException("Процесс установки прерван. Код "+code+".");
+                if(code!=0) throw new InvalidOperationException(Ui.T("Процесс установки прерван. Код ","Installation interrupted. Exit code ")+code+".");
                 SetStep(Step.Audit);
                 var inv=await Task.Run(()=>Inventory.Scan());
                 var notes=inv.Check(plan);
@@ -149,8 +162,8 @@ namespace Iluhin {
                 conflict=inv.Conflict;
                 SetBusy(false);
                 Backdrop();
-                if(notes.Count==0) Report(plan.Selected+"\n\nСостав приложений и исключения проверены. Автообновления включены.",false,"Microsoft 365 установлен");
-                else Report(string.Join("\n",notes),true,"Проверьте установку");
+                if(notes.Count==0) Report(plan.Selected+Ui.T("\n\nСостав приложений и исключения проверены. Автообновления включены.","\n\nApps and exclusions verified. Automatic updates are enabled."),false,Ui.T("Microsoft 365 установлен","Microsoft 365 installed"));
+                else Report(string.Join("\n",notes),true,Ui.T("Проверьте установку","Check installation"));
             } catch(System.ComponentModel.Win32Exception ex) {
                 SetBusy(false);
                 if(ex.NativeErrorCode!=1223) Report(ex.Message,true);

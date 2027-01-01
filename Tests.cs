@@ -18,7 +18,35 @@ static class Tests {
     static Plan Read(string s) {
         using(var stream=new MemoryStream(Encoding.UTF8.GetBytes(s))) return Plan.Restore(stream);
     }
+    static void TestMedia() {
+        string root=Path.Combine(Path.GetTempPath(),"ILUHIN-test-"+Guid.NewGuid().ToString("N"));
+        const string version="16.0.17928.20148";
+        var data=Path.Combine(root,"Office","Data");
+        var dir=Path.Combine(data,version);
+        Directory.CreateDirectory(dir);
+        try {
+            foreach(int bits in Environment.Is64BitOperatingSystem ? new[]{32,64} : new[]{32}) {
+                var prefix="stream."+(bits==32?"x86":"x64")+".";
+                foreach(string lang in new[]{"x-none","ru-ru","en-us"})
+                    File.WriteAllText(Path.Combine(dir,prefix+lang+".dat"),"");
+                File.WriteAllText(Path.Combine(data,"v"+bits+"_"+version+".cab"),"");
+                Reject(()=>Media.Configuration(new Plan{Bits=bits,Language=2},root));
+                foreach(int lang in new[]{0,1})
+                for(int mask=1;mask<64;mask++) {
+                    var p=new Plan{Language=lang,Bits=bits,Mask=mask};
+                    var x=Media.Configuration(p,root);
+                    var add=x.Element("Add");
+                    Check((string)add.Attribute("Version")==version && (string)add.Attribute("SourcePath")==root &&
+                          (string)add.Attribute("AllowCdnFallback")=="FALSE","local source");
+                    Check((string)x.Element("Updates").Attribute("Enabled")=="TRUE" &&
+                          x.Element("Updates").Attribute("TargetVersion")==null,"updates not pinned");
+                    Check(p.Excluded.SequenceEqual(x.Descendants("ExcludeApp").Select(e=>(string)e.Attribute("ID"))),"local exclusions");
+                }
+            }
+        } finally {Directory.Delete(root,true);}
+    }
     static void Main() {
+        TestMedia();
         var all="Word Excel PowerPoint Outlook OneNote Access Publisher Lync Teams Groove OneDrive OutlookForWindows Bing M365Copilot M365Companion".Split(' ');
         int cases=0;
         foreach(var bits in Environment.Is64BitOperatingSystem ? new[]{32,64} : new[]{32})
@@ -27,6 +55,9 @@ static class Tests {
         for(int lang=0;lang<(existing?1:Plan.LanguageIds.Length);lang++)
         for(int mask=1;mask<64;mask++) {
             var p=new Plan{Bits=bits,Existing=existing,Product=sku,Language=lang,Mask=mask};
+            string link=existing || sku>2 ? null : "https://officecdn.microsoft.com/pr/492350f6-3a01-4f97-b9c0-c7c6ddf67d60/media/"+
+                Plan.LanguageIds[lang]+"/"+Plan.Products[sku]+".img";
+            Check(Media.Url(p)==link,"image URL");
             var xml=p.Xml();
             var add=xml.Element("Add");
             var product=add.Element("Product");

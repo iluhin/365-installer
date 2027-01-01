@@ -43,8 +43,8 @@ namespace Iluhin {
             try {
                 Marshal.StructureToPtr(info,ptr,false);
                 int result=WinVerifyTrust(new IntPtr(-1),ref action,new TrustData{File=ptr});
-                if(result!=0) throw new InvalidDataException("Windows не подтвердила подпись Office Deployment Tool (0x"+
-                    result.ToString("X8")+"). Проверьте подключение к Интернету и дату на ПК.");
+                if(result!=0) throw new InvalidDataException(Ui.T("Windows не подтвердила подпись Office Deployment Tool (0x","Windows could not verify the Office Deployment Tool signature (0x")+
+                    result.ToString("X8")+Ui.T("). Проверьте подключение к Интернету и дату на ПК.","). Check your connection and your PC's date."));
             } finally {
                 Marshal.DestroyStructure(ptr,typeof(FileInfoWin));
                 Marshal.FreeHGlobal(ptr);
@@ -52,7 +52,7 @@ namespace Iluhin {
             using(var cert=new X509Certificate2(X509Certificate.CreateFromSignedFile(file))) {
                 if(cert.GetNameInfo(X509NameType.SimpleName,false)!="Microsoft Corporation" ||
                     !string.Equals(FileVersionInfo.GetVersionInfo(file).OriginalFilename,"bootstrapper.exe",StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidDataException("Не удалось подтвердить издателя или тип установщика Microsoft.");
+                    throw new InvalidDataException(Ui.T("Не удалось подтвердить издателя или тип установщика Microsoft.","Cannot verify the publisher or type of the Microsoft installer."));
             }
         }
         static void GetTool(string file,Action<Step,int> notify) {
@@ -63,13 +63,13 @@ namespace Iluhin {
             req.Timeout=60000;
             req.ReadWriteTimeout=60000;
             using(var response=(HttpWebResponse)req.GetResponse()) {
-                if(response.StatusCode!=HttpStatusCode.OK) throw new IOException("Сервер Microsoft не вернул установщик.");
+                if(response.StatusCode!=HttpStatusCode.OK) throw new IOException(Ui.T("Сервер Microsoft не вернул установщик.","Microsoft did not return the installer."));
                 using(var input=response.GetResponseStream())
                 using(var output=new FileStream(file,FileMode.CreateNew,FileAccess.Write,FileShare.None)) {
                     byte[] buf=new byte[65536];
                     int n, last=-1;
                     while((n=input.Read(buf,0,buf.Length))>0) {
-                        if(output.Length+n>64*1024*1024) throw new IOException("Неверный размер установщика.");
+                        if(output.Length+n>64*1024*1024) throw new IOException(Ui.T("Неверный размер установщика.","Unexpected installer size."));
                         output.Write(buf,0,n);
                         if(response.ContentLength>0) {
                             int percent=(int)Math.Min(100,output.Length*100/response.ContentLength);
@@ -85,15 +85,15 @@ namespace Iluhin {
                 catch(WebException ex) {
                     if(File.Exists(setup)) File.Delete(setup);
                     notify(Step.Decision,-1);
-                    var answer=Window.ShowNotice(null,light,"Сбой загрузки ODT",
-                        "Сервер officecdn.microsoft.com не вернул установщик. "+ex.Message+
-                        "\n\nПовторите загрузку или выберите setup.exe, извлечённый из официального Office Deployment Tool. Перед запуском проверим цифровую подпись Microsoft.",
-                        true,null,"Выбрать ODT…","Повторить");
+                    var answer=Window.ShowNotice(null,light,Ui.T("Сбой загрузки ODT","ODT download failed"),
+                        Ui.T("Сервер officecdn.microsoft.com не вернул установщик. ","Could not download the installer from officecdn.microsoft.com. ")+ex.Message+
+                        Ui.T("\n\nПовторите загрузку или выберите setup.exe, извлечённый из официального Office Deployment Tool. Перед запуском проверим цифровую подпись Microsoft.","\n\nTry again or select setup.exe extracted from the official Office Deployment Tool. We will verify its Microsoft signature before launch."),
+                        true,null,Ui.T("Выбрать ODT…","Select ODT…"),Ui.T("Повторить","Retry"));
                     if(answer==DialogResult.OK) continue;
                     if(answer!=DialogResult.Retry) return false;
                     using(var pick=new OpenFileDialog{Title="Office Deployment Tool",Filter="Office Deployment Tool|setup.exe",RestoreDirectory=true}) {
                         if(pick.ShowDialog()!=DialogResult.OK) return false;
-                        if(new FileInfo(pick.FileName).Length>64*1024*1024) throw new InvalidDataException("Неверный размер установщика.");
+                        if(new FileInfo(pick.FileName).Length>64*1024*1024) throw new InvalidDataException(Ui.T("Неверный размер установщика.","Unexpected installer size."));
                         File.Copy(pick.FileName,setup,false);
                         return true;
                     }
@@ -108,13 +108,13 @@ namespace Iluhin {
                !Path.GetFileName(index).Equals("v"+bits+".cab",StringComparison.OrdinalIgnoreCase) ||
                !File.Exists(index) || !Directory.EnumerateDirectories(data.FullName,"16.*").Any(folder=>
                    File.Exists(Path.Combine(folder,bits==32?"stream.x86.x-none.dat":"stream.x64.x-none.dat"))))
-                throw new InvalidDataException("Не найден полный дистрибутив Office ("+bits+" бита). Выберите файл v"+
-                    bits+".cab в папке Office\\Data официального образа или папки загрузки ODT.");
+                throw new InvalidDataException(Ui.T("Не найден полный дистрибутив Office (","Incomplete Office media (")+bits+Ui.T(" бита). Выберите файл v","-bit). Select v")+
+                    bits+Ui.T(".cab в папке Office\\Data официального образа или папки загрузки ODT.",".cab in the Office\\Data folder on official media or in the ODT download."));
             return data.Parent.Parent.FullName;
         }
         static string PickSource(Plan plan,bool light) {
             string name="v"+plan.Bits+".cab";
-            using(var pick=new OpenFileDialog{Title="Выберите Office\\Data\\"+name+" на носителе Microsoft",
+            using(var pick=new OpenFileDialog{Title=Ui.T("Выберите Office\\Data\\","Select Office\\Data\\")+name+Ui.T(" на носителе Microsoft"," on Microsoft media"),
                 Filter="Office ("+name+")|"+name,FileName=name,RestoreDirectory=true}) {
                 if(pick.ShowDialog()!=DialogResult.OK) return null;
                 string path=MediaFolder(pick.FileName,plan.Bits);
@@ -136,34 +136,43 @@ namespace Iluhin {
                 using(var response=(HttpWebResponse)req.GetResponse())
                 using(var stream=response.GetResponseStream()) {
                     if(response.StatusCode!=HttpStatusCode.OK) return "HTTP "+(int)response.StatusCode;
-                    foreach(byte b in new byte[]{77,83,67,70}) if(stream.ReadByte()!=b) return "получен неверный файл";
-                    return "каталог доступен";
+                    foreach(byte b in new byte[]{77,83,67,70}) if(stream.ReadByte()!=b) return Ui.T("получен неверный файл","unexpected response");
+                    return Ui.T("каталог доступен","catalog available");
                 }
             } catch(WebException ex) {
                 using(var response=ex.Response as HttpWebResponse)
                     return response==null ? ex.Status.ToString() : "HTTP "+(int)response.StatusCode;
-            } catch(IOException) {return "ошибка чтения";}
+            } catch(IOException) {return Ui.T("ошибка чтения","read error");}
         }
         static string Diagnostics(Plan plan,string dir,int code,string local) {
             var disk=new DriveInfo(Path.GetPathRoot(dir));
-            string result=(code==-1?"В загрузке отсутствуют обязательные файлы Office.":"Код завершения ODT — "+code+" (0x"+code.ToString("X8")+").")+"\n"+
-                Plan.Products[plan.Product]+"  ·  "+plan.Bits+" бита  ·  "+(plan.Existing?"текущие языки":Plan.Languages[plan.Language])+
-                "\nСвободно на "+disk.Name+" — "+(disk.AvailableFreeSpace/1073741824d).ToString("0.0")+" ГБ.";
-            if(local==null) result+="\nКаталог Office для текущего канала — "+CdnTest(plan.Bits)+".";
-            else result+="\nИсточник — "+local+".";
+            string result=(code==-1?Ui.T("В загрузке отсутствуют обязательные файлы Office.","Required Office files are missing."):Ui.T("Код завершения ODT — ","ODT exit code — ")+code+" (0x"+code.ToString("X8")+").")+"\n"+
+                Plan.Products[plan.Product]+"  ·  "+plan.Bits+Ui.T(" бита  ·  ","-bit  ·  ")+(plan.Existing?Ui.T("текущие языки","installed languages"):Plan.Languages[plan.Language])+
+                Ui.T("\nСвободно на ","\nFree space on ")+disk.Name+" — "+(disk.AvailableFreeSpace/1073741824d).ToString("0.0")+Ui.T(" ГБ."," GB.");
+            if(local==null) result+=Ui.T("\nКаталог Office для текущего канала — ","\nCurrent Channel catalog — ")+CdnTest(plan.Bits)+".";
+            else result+=Ui.T("\nИсточник — ","\nSource — ")+local+".";
+            if(unchecked((uint)code)==0x80200054 || code==2250)
+                result+=Ui.T("\nСбой сетевого запроса Office. Закройте это окно и выберите «Образ Office» для загрузки по HTTPS.",
+                    "\nOffice network request failed. Close this window and select Office image to download over HTTPS.");
             return result+"\n\n"+(local==null?
-                "Проверьте доступ к officecdn.microsoft.com и место на диске. Можно повторить попытку или выбрать «С диска» и указать Office\\Data\\v"+plan.Bits+".cab из дистрибутива Microsoft.":
-                "Проверьте версию, язык и разрядность дистрибутива. Закройте другие установщики Office.")+
-                "\n\nЖурналы Microsoft находятся в папке %TEMP%.";
+                Ui.T("Проверьте доступ к officecdn.microsoft.com и место на диске. Можно повторить попытку или выбрать «С диска» и указать Office\\Data\\v","Check disk space and access to officecdn.microsoft.com. Retry or choose “From disk” and select Office\\Data\\v")+plan.Bits+Ui.T(".cab из дистрибутива Microsoft.",".cab on Microsoft media."):
+                Ui.T("Проверьте версию, язык и разрядность дистрибутива. Закройте другие установщики Office.","Check the version, language and architecture of your media. Close other Office installers."))+
+                Ui.T("\n\nЖурналы Microsoft находятся в папке %TEMP%.","\n\nMicrosoft logs are in %TEMP%.");
         }
         // Only identifiers cross elevation. A local source is chosen in this elevated process.
-        public static int Run(Plan plan,bool light,Action<Step,int> notify) {
+        public static int Run(Plan plan,bool light,string drive,Action<Step,int> notify) {
             if(!new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator))
-                throw new UnauthorizedAccessException("Для установки нужны права администратора.");
+                throw new UnauthorizedAccessException(Ui.T("Для установки нужны права администратора.","Administrator rights are required."));
             Inventory.Scan().CheckTarget(plan);
             notify(Step.Confirm,-1);
-            var choice=Window.ConfirmInstall(plan,light);
             string local=null;
+            if(drive!="-") {
+                var disk=new DriveInfo(drive);
+                if(disk.DriveType!=DriveType.CDRom || !disk.IsReady)
+                    throw new IOException(Ui.T("Не удалось открыть подключённый образ.","Could not access the mounted image."));
+                local=MediaFolder(Path.Combine(disk.RootDirectory.FullName,"Office","Data","v"+plan.Bits+".cab"),plan.Bits);
+            }
+            var choice=Window.ConfirmInstall(plan,light,local);
             if(choice==DialogResult.Retry) {
                 local=PickSource(plan,light);
                 if(local==null) return 2;
@@ -182,8 +191,8 @@ namespace Iluhin {
                     // MatchInstalled is not supported with /download. Existing installs use
                     // /configure directly to retain all installed languages and their channel.
                     bool download=local==null && !plan.Existing;
-                    var xml=plan.Xml();
-                    if(download || local!=null) xml.Element("Add").SetAttributeValue("SourcePath",local??dir);
+                    var xml=Media.Configuration(plan,local);
+                    if(download) xml.Element("Add").SetAttributeValue("SourcePath",dir);
                     xml.Save(config);
                     int code=0;
                     if(download) {
@@ -197,6 +206,7 @@ namespace Iluhin {
                     bool failedDownload=code!=0;
                     if(!failedDownload) {
                         Inventory.Scan().CheckTarget(plan);
+                        if(download) Media.Configuration(plan,dir).Save(config);
                         notify(local!=null||download ? Step.Configure:Step.Stream,-1);
                         code=RunTool(setup,config,false);
                         if(code==0) return 0;
@@ -204,8 +214,8 @@ namespace Iluhin {
                     notify(Step.Diagnose,-1);
                     var details=Diagnostics(plan,dir,code,local);
                     notify(Step.Decision,-1);
-                    var result=Window.ShowNotice(null,light,failedDownload?"Не удалось скачать Office":"Сбой установки Office",
-                        details,true,null,"С диска…","Повторить");
+                    var result=Window.ShowNotice(null,light,failedDownload?Ui.T("Не удалось скачать Office","Office download failed"):Ui.T("Сбой установки Office","Office installation failed"),
+                        details,true,null,Ui.T("С диска…","From disk…"),Ui.T("Повторить","Retry"));
                     if(result==DialogResult.Retry) {
                         local=PickSource(plan,light);
                         if(local==null) return 2;

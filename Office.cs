@@ -7,6 +7,11 @@ using System.Xml;
 using Microsoft.Win32;
 
 namespace Iluhin {
+    internal static class Ui {
+        internal static bool English {get;set;}
+        public static string T(string ru,string en) { return English?en:ru; }
+    }
+
     // All values consumed by the elevated process come from this closed list.
     internal class Plan {
         public static readonly string[] Apps = {"Word","Excel","PowerPoint","Outlook","OneNote","Access"};
@@ -15,10 +20,10 @@ namespace Iluhin {
                                                 "OutlookForWindows","Bing","M365Copilot","M365Companion"};
         public static readonly string[] Products = {"O365HomePremRetail","O365BusinessRetail","O365ProPlusRetail",
             "O365BusinessEEANoTeamsRetail","O365ProPlusEEANoTeamsRetail"};
-        public static readonly string[] Editions = {"Для дома и семьи","Для бизнеса","Для предприятий",
-            "Бизнес без Teams","Предприятие без Teams"};
+        public static string[] Editions { get {return new string[]{Ui.T("Для дома и семьи","Personal & Family"),Ui.T("Для бизнеса","Business"),Ui.T("Для предприятий","Enterprise"),
+            Ui.T("Бизнес без Teams","Business without Teams"),Ui.T("Предприятие без Teams","Enterprise without Teams")};} }
         public static readonly string[] LanguageIds = {"ru-ru","en-us","de-de","fr-fr","es-es","it-it","uk-ua","pl-pl","kk-kz"};
-        public static readonly string[] Languages = {"Русский","English","Deutsch","Français","Español","Italiano","Українська","Polski","Қазақша"};
+        public static string[] Languages { get {return Ui.English?new[]{"Russian","English","German","French","Spanish","Italian","Ukrainian","Polish","Kazakh"}:new[]{"Русский","English","Deutsch","Français","Español","Italiano","Українська","Polski","Қазақша"};} }
         public int Mask = 7, Product, Language, Bits = Environment.Is64BitOperatingSystem ? 64 : 32;
         public bool Existing;
         public bool Has(int i) { return (Mask & (1<<i)) != 0; }
@@ -41,7 +46,7 @@ namespace Iluhin {
             if(Mask < 1 || Mask >= (1<<Apps.Length) || Product<0 || Product>=Products.Length ||
                Language<0 || Language>=Languages.Length || (Bits!=32 && Bits!=64) ||
                (Bits==64 && !Environment.Is64BitOperatingSystem))
-                throw new ArgumentException("Проверьте параметры установки и выберите хотя бы одно приложение.");
+                throw new ArgumentException(Ui.T("Проверьте параметры установки и выберите хотя бы одно приложение.","Check the settings and select at least one app."));
         }
         // Treat saved XML as a selection only. Never pass a user-provided document to setup.
         public static Plan Restore(Stream input) {
@@ -61,7 +66,7 @@ namespace Iluhin {
                 for(int i=0;i<Apps.Length;i++) if(!excluded.Contains(Apps[i])) p.Mask|=1<<i;
                 if(XNode.DeepEquals(root,p.Xml())) return p;
             }
-            throw new InvalidDataException("Выберите XML, сохранённый этой версией программы.");
+            throw new InvalidDataException(Ui.T("Выберите XML, сохранённый этой версией программы.","Choose an XML profile saved by this app."));
         }
         public XElement Xml() {
             Validate();
@@ -106,8 +111,8 @@ namespace Iluhin {
                     if(suites.Length==1) inv.Product=Array.FindIndex(Plan.Products,id=>id.Equals(suites[0],StringComparison.OrdinalIgnoreCase));
                     var platform=Read(k,"Platform").ToLowerInvariant();
                     inv.Bits=platform=="x64" ? 64 : platform=="x86" ? 32 : 0;
-                    if(!inv.Found || inv.Bits==0) return new Inventory{Conflict="Обнаружена другая или несовместимая конфигурация Office ("+
-                        string.Join(", ",ids)+"). Изменения не внесены. Доступен экспорт XML для другого компьютера."};
+                    if(!inv.Found || inv.Bits==0) return new Inventory{Conflict=Ui.T("Обнаружена другая или несовместимая конфигурация Office (","A different or incompatible Office configuration was detected (")+
+                        string.Join(", ",ids)+Ui.T("). Изменения не внесены. Доступен экспорт XML для другого компьютера.","). No changes made. You can export XML for another PC.")};
                     inv.UpdateState=Read(k,"UpdatesEnabled");
                     inv.Version=Read(k,"VersionToReport");
                     inv.Exclusions.UnionWith(Split(Read(k,Plan.Products[inv.Product]+".ExcludedApps")));
@@ -126,10 +131,10 @@ namespace Iluhin {
             saved.Validate();
             if(Found) {
                 if(saved.Product!=Product || saved.Bits!=Bits)
-                    throw new InvalidOperationException("Подписка или разрядность профиля не совпадает с установленным Office.");
+                    throw new InvalidOperationException(Ui.T("Подписка или разрядность профиля не совпадает с установленным Office.","The subscription or architecture in the profile differs from your Office installation."));
                 target.Existing=true;
             } else {
-                if(saved.Existing) throw new InvalidOperationException("В этом профиле используются языки уже установленного Office. Нужна соответствующая установка.");
+                if(saved.Existing) throw new InvalidOperationException(Ui.T("В этом профиле используются языки уже установленного Office. Нужна соответствующая установка.","This profile requires an existing Office installation with matching languages."));
                 target.Language=saved.Language;
                 target.Existing=false;
             }
@@ -141,22 +146,22 @@ namespace Iluhin {
             p.Validate();
             if(Conflict!=null) throw new InvalidOperationException(Conflict);
             if(Found!=p.Existing || (Found && (Product!=p.Product || Bits!=p.Bits)))
-                throw new InvalidOperationException("Конфигурация Office изменилась. Откройте программу заново.");
+                throw new InvalidOperationException(Ui.T("Конфигурация Office изменилась. Откройте программу заново.","Office configuration has changed. Reopen this app."));
         }
         public List<string> Check(Plan p) {
             var issues=new List<string>();
             if(!Found || Product!=p.Product || Bits!=p.Bits) {
-                issues.Add(Conflict ?? "Не обнаружена выбранная редакция Microsoft 365."); return issues;
+                issues.Add(Conflict ?? Ui.T("Не обнаружена выбранная редакция Microsoft 365.","Selected Microsoft 365 edition not found.")); return issues;
             }
             foreach(var i in Enumerable.Range(0,Plan.Apps.Length)) {
                 if(p.Has(i) != ((Mask & (1<<i))!=0))
-                    issues.Add((p.Has(i) ? "Не найдено приложение " : "Осталось приложение ")+Plan.Apps[i]);
-                if(p.Has(i) && Exclusions.Contains(Plan.Apps[i])) issues.Add("В списке исключений есть "+Plan.Apps[i]);
+                    issues.Add((p.Has(i) ? Ui.T("Не найдено приложение ","Missing app — ") : Ui.T("Осталось приложение ","Unexpected app — "))+Plan.Apps[i]);
+                if(p.Has(i) && Exclusions.Contains(Plan.Apps[i])) issues.Add(Ui.T("В списке исключений есть ","Exclusion list contains ")+Plan.Apps[i]);
             }
             var missing=p.Excluded.Where(x=>!Exclusions.Contains(x)).ToArray();
-            if(missing.Length!=0) issues.Add("Не удалось подтвердить исключения для обновлений — "+string.Join(", ",missing)+".");
+            if(missing.Length!=0) issues.Add(Ui.T("Не удалось подтвердить исключения для обновлений — ","Could not confirm update exclusions for ")+string.Join(", ",missing)+".");
             if(!string.Equals(UpdateState,"true",StringComparison.OrdinalIgnoreCase) && UpdateState!="1")
-                issues.Add("Не удалось подтвердить включение автообновлений.");
+                issues.Add(Ui.T("Не удалось подтвердить включение автообновлений.","Could not confirm automatic updates are enabled."));
             return issues;
         }
     }

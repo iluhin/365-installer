@@ -71,7 +71,7 @@ namespace Iluhin {
 
         void Choose(int field) {
             var anchor=fields[field];
-            string[] options=field==0?Plan.Editions : field==1?Plan.Languages : new[]{"64 бита","32 бита"};
+            string[] options=field==0?Plan.Editions : field==1?Plan.Languages : new[]{Ui.T("64 бита","64-bit"),Ui.T("32 бита","32-bit")};
             int selected=field==0?plan.Product : field==1?plan.Language : plan.Bits==64?0:1;
             int width=new[]{328,236,188}[field], row=42, height=row*options.Length+16;
             var menu=new Surface(light,zoom){StartPosition=FormStartPosition.Manual,Text=anchor.AccessibleName};
@@ -96,7 +96,7 @@ namespace Iluhin {
                     if(field==2) plan.Bits=index==0?64:32;
                     menu.Close();RefreshState();anchor.Focus();
                 });
-                if(chosen) {menu.ActiveControl=b;b.AccessibleName+=", выбрано";}
+                if(chosen) {menu.ActiveControl=b;b.AccessibleName+=Ui.T(", выбрано",", selected");}
             }
             menu.Deactivate+=(s,e)=>{if(!menu.IsDisposed && menu.Visible) menu.BeginInvoke(new Action(menu.Close));};
             menu.Show(this);
@@ -105,8 +105,8 @@ namespace Iluhin {
         static string ExcludedNames(Plan p) {
             return string.Join(", ",p.Excluded.Select(id=>{
                 switch(id) {
-                    case "Lync":return "Skype для бизнеса";
-                    case "OutlookForWindows":return "новый Outlook";
+                    case "Lync":return Ui.T("Skype для бизнеса","Skype for Business");
+                    case "OutlookForWindows":return Ui.T("новый Outlook","new Outlook");
                     case "M365Copilot":return "Microsoft 365 Copilot";
                     case "M365Companion":return "Microsoft 365 Companions";
                     default:return id;
@@ -114,15 +114,15 @@ namespace Iluhin {
             }));
         }
         internal static DialogResult ConfirmInstall(Plan p,bool light,string local=null) {
-            string body="Исключить из пакета\n"+ExcludedNames(p)+"\n\n"+
-                (p.Existing?"Неотмеченные приложения пакета могут быть удалены. Сохраните документы и закройте Office.\n\n":"")+
-                (local==null?"Файлы Office загрузятся с серверов Microsoft. Для временных файлов понадобится несколько ГБ.":"Папка с файлами Office — "+local)+
-                " Автообновления включены. Для активации нужна лицензия.";
-            return ShowNotice(null,light,p.Existing?"Изменить состав Office?":"Установить Microsoft 365?",body,false,p,
-                local==null?"С диска…":null);
+            string body=Ui.T("Исключить из пакета\n","Excluded from Office\n")+ExcludedNames(p)+"\n\n"+
+                (p.Existing?Ui.T("Неотмеченные приложения пакета могут быть удалены. Сохраните документы и закройте Office.\n\n","Unselected Office apps may be removed. Save your documents and close Office.\n\n"):"")+
+                (local==null?Ui.T("Файлы Office загрузятся с серверов Microsoft. Для временных файлов понадобится несколько ГБ.","Microsoft will download Office. Temporary files require several GB."):Ui.T("Папка с файлами Office — ","Office source — ")+local)+
+                Ui.T(" Автообновления включены. Для активации нужна лицензия."," Automatic updates will be enabled. Activation requires a license.");
+            return ShowNotice(null,light,p.Existing?Ui.T("Изменить состав Office?","Change Office apps?"):Ui.T("Установить Microsoft 365?","Install Microsoft 365?"),body,false,p,
+                local==null?Ui.T("С диска…","From disk…"):null);
         }
         void Report(string message,bool warning=false,string title=null) {
-            ShowNotice(this,light,title??(warning?"Обратите внимание":"Microsoft 365"),message,warning,null);
+            ShowNotice(this,light,title??(warning?Ui.T("Обратите внимание","Please check"):"Microsoft 365"),message,warning,null);
         }
         static void Logo(Graphics g,string icon,int x,int y,int size) {
             using(var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream(icon+".png"))
@@ -158,8 +158,8 @@ namespace Iluhin {
                         Label(g,confirm?Plan.Products[plan.Product]:"MICROSOFT 365",86,31,440,12,popup.Gold,true);
                         Label(g,title,85,56,440,23,popup.Ink,true);
                         if(confirm) {
-                            Label(g,Plan.Editions[plan.Product]+"   ·   "+plan.Bits+" бита   ·   "+
-                                (plan.Existing?"Текущие языки":Plan.Languages[plan.Language]),margin,97,lineWidth,15,popup.Muted);
+                            Label(g,Plan.Editions[plan.Product]+"   ·   "+plan.Bits+Ui.T(" бита   ·   ","-bit   ·   ")+
+                                (plan.Existing?Ui.T("Текущие языки","Installed languages"):Plan.Languages[plan.Language]),margin,97,lineWidth,15,popup.Muted);
                             int item=0;
                             for(int i=0;i<Plan.Apps.Length;i++) if(plan.Has(i)) {
                                 int x=margin+(item%3)*168,y=118+(item/3)*41;
@@ -182,10 +182,10 @@ namespace Iluhin {
                         popup.Controls.Add(details);
                     }
                     int yBtn=height-65;
-                    var ok=popup.Command(primary??(confirm?(plan.Existing?"Применить":"Установить"):"Понятно"),
+                    var ok=popup.Command(primary??(confirm?(plan.Existing?Ui.T("Применить","Apply"):Ui.T("Установить","Install")):Ui.T("Понятно","Got it")),
                         363,yBtn,163,true,DialogResult.OK);
                     if(confirm || alternative!=null) {
-                        var cancel=popup.Command("Отмена",220,yBtn,132,false,DialogResult.Cancel);
+                        var cancel=popup.Command(Ui.T("Отмена","Cancel"),220,yBtn,132,false,DialogResult.Cancel);
                         popup.CancelButton=cancel;popup.ActiveControl=cancel;
                     } else {popup.AcceptButton=ok;popup.ActiveControl=ok;}
                     if(alternative!=null) popup.Command(alternative,28,yBtn,171,false,DialogResult.Retry);
