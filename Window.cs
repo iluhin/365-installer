@@ -7,15 +7,14 @@ using System.Drawing.Text;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
-using System.Threading.Tasks;
 using System.Windows.Forms;
 
 [assembly: AssemblyTitle("ILUHIN · Microsoft 365")]
 [assembly: AssemblyProduct("Выборочная установка Microsoft 365")]
-[assembly: AssemblyVersion("1.0.1.0")]
+[assembly: AssemblyVersion("1.1.0.0")]
 
 namespace Iluhin {
-    class Window : Form {
+    partial class Window : Form {
         const int W=852,H=648;
         static readonly string[] Descriptions={"Документы","Таблицы","Презентации","Классическая почта","Заметки","Базы данных"};
         readonly Plan plan=new Plan();
@@ -24,7 +23,7 @@ namespace Iluhin {
         readonly float zoom;
         bool light,busy;
         string conflict;
-        Button install,export,open,selectAll,info;
+        Button install,export,open,selectAll,info,theme;
         readonly Button[] tiles=new Button[6];
         readonly Button[] fields=new Button[3];
         Color Ink { get {return Hex(light ? "16171a":"f1efea");} }
@@ -44,11 +43,11 @@ namespace Iluhin {
                 if(Windows) SetProcessDPIAware();
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
-                if(args.Length>0) return Install.Run(Plan.Parse(args));
+                if(args.Length>0) return ProgressChannel.Run(args);
                 using(var window=new Window(Inventory.Scan())) Application.Run(window);
                 return 0;
             } catch(Exception ex) {
-                MessageBox.Show(ex.Message,Install.Title,MessageBoxButtons.OK,MessageBoxIcon.Error);
+                ShowNotice(null,args.Length==7 && args[6]=="1","Не удалось продолжить",ex.Message,true,null);
                 return 1;
             }
         }
@@ -242,9 +241,9 @@ namespace Iluhin {
             var fill=primary ? (hover ? Hex("ffc650"):Accent) : Color.FromArgb(hover ? 27:8,Ink);
             if(!busy && primary && (plan.Mask==0 || conflict!=null)) fill=Color.FromArgb(130,fill);
             Box(g,1,1,w-2,54,18,fill,primary ? Color.Transparent:Edge);
+            if(busy) {DrawProgress(g,primary);return;}
             if(primary) {
                 var c=Hex("211702");
-                if(busy) { Label(g,"Установка…",0,28,w,17,c,true,true); return; }
                 string title=conflict!=null ? "Проверить" : plan.Existing ? "Применить":"Установить";
                 Label(g,title+(conflict==null ? "  ·  "+Enumerable.Range(0,Plan.Apps.Length).Count(plan.Has) : ""),6,28,178,17,c,true,true);
                 Line(g,c,2,178,28,196,28); Line(g,c,2,189,21,196,28,189,35);
@@ -256,6 +255,7 @@ namespace Iluhin {
         }
 
         internal Window(Inventory inv,float? scale=null) {
+            animation.Tick+=TickProgress;
             Text=Install.Title;
             FormBorderStyle=FormBorderStyle.None; StartPosition=FormStartPosition.CenterScreen;
             AutoScaleMode=AutoScaleMode.None; DoubleBuffered=true; BackgroundImageLayout=ImageLayout.None;
@@ -290,7 +290,7 @@ namespace Iluhin {
             info=Add("Как работают обновления",36,569,355,52,Explain,Notice);
             export=Add("Сохранить конфигурацию XML",417,566,161,56,Save,(g,h)=>ActionButton(g,false,h));
             install=Add("Установить",592,566,224,56,BeginInstall,(g,h)=>ActionButton(g,true,h));
-            var theme=Add("Сменить тему",693,13,38,38,()=>{ light=!light; Backdrop(); },(g,h)=>HeaderButton(g,0,h));
+            theme=Add("Сменить тему",693,13,38,38,()=>{ light=!light; Backdrop(); },(g,h)=>HeaderButton(g,0,h));
             hint.SetToolTip(theme,"Сменить тему");
             Add("Свернуть",755,13,38,38,()=>WindowState=FormWindowState.Minimized,(g,h)=>HeaderButton(g,1,h));
             Add("Закрыть",797,13,38,38,Close,(g,h)=>HeaderButton(g,2,h));
@@ -308,12 +308,12 @@ namespace Iluhin {
             base.OnPaint(e);
             var g=e.Graphics; var state=g.Save();
             g.ScaleTransform(zoom,zoom); Prepare(g);
-            var status=busy ? "Подтвердите запрос Windows и дождитесь завершения установки" :
+            var status=busy ? Detail :
                 conflict!=null ? "Другая версия Office. Доступен экспорт XML" :
                 plan.Mask==0 ? "Выберите хотя бы одно приложение" :
                 plan.Existing ? "Обнаружена установленная версия Microsoft 365" :
                 "Параметры установки";
-            Label(g,status,37,410,640,15,conflict!=null || plan.Mask==0 ? Highlight:Ink,true);
+            Label(g,status,37,410,busy ? 773:630,15,conflict!=null || plan.Mask==0 ? Highlight:Ink,true);
             if(!busy && conflict==null && !plan.Existing && plan.Mask!=0) Line(g,Edge,1,255,411,660,411);
             g.Restore(state);
         }
@@ -331,34 +331,8 @@ namespace Iluhin {
             selectAll.Enabled=open.Enabled=!busy;
             install.Enabled=!busy && (plan.Mask!=0 || conflict!=null);
             export.Enabled=!busy && plan.Mask!=0;
-            install.AccessibleName=conflict!=null ? "Подробнее о версии Office":"Установить "+plan.Selected;
+            if(!busy) install.AccessibleName=conflict!=null ? "Подробнее о версии Office":"Установить "+plan.Selected;
             Invalidate(true);
-        }
-        void Choose(int field) {
-            string[] options=field==0 ? Plan.Editions : field==1 ? Plan.Languages : new[]{"64 бита","32 бита"};
-            var menu=new ContextMenuStrip{ShowImageMargin=false,ShowCheckMargin=true,
-                BackColor=Hex(light?"f8f9fa":"242427"),ForeColor=Ink,Renderer=new MenuStyle()};
-            for(int i=0;i<options.Length;i++) {
-                int index=i;
-                var item=new ToolStripMenuItem(options[i]){
-                    Checked=i==(field==0 ? plan.Product : field==1 ? plan.Language : plan.Bits==64 ? 0 : 1),
-                    Padding=new Padding(Px(6),Px(6),Px(6),Px(6))};
-                item.Click+=(s,e)=>{
-                    if(field==0) plan.Product=index;
-                    if(field==1) plan.Language=index;
-                    if(field==2) plan.Bits=index==0 ? 64:32;
-                    RefreshState();
-                };
-                menu.Items.Add(item);
-            }
-            menu.Closed+=(s,e)=>BeginInvoke(new Action(menu.Dispose));
-            menu.Show(fields[field],new Point(0,fields[field].Height));
-        }
-        class MenuStyle : ToolStripSystemRenderer {
-            protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e) {
-                if(e.Item.Selected) using(var b=new SolidBrush(Color.FromArgb(70,255,182,39)))
-                    e.Graphics.FillRectangle(b,new Rectangle(Point.Empty,e.Item.Size));
-            }
         }
         void OpenProfile() {
             using(var dialog=new OpenFileDialog{Filter="ILUHIN 365 (*.xml)|*.xml"}) {
@@ -387,42 +361,17 @@ namespace Iluhin {
                 catch(Exception ex) {Report(ex.Message,true);}
             }
         }
-        void Report(string message,bool warning=false) {
-            MessageBox.Show(this,message,Install.Title,MessageBoxButtons.OK,warning ? MessageBoxIcon.Warning:MessageBoxIcon.Information);
-        }
         void Explain() {
             var inv=Inventory.Scan();
             string current=inv.Found ? "\n\nПроверка по текущему выбору ("+inv.Version+")\n"+
                 string.Join("\n",inv.Check(plan).DefaultIfEmpty("Состав и исключения совпадают.")) : "";
             Report("Office сохраняет исключения Click-to-Run для обычных обновлений. Автообновления и общие файлы Office остаются.\n\n"+
                 "Установка через Windows, Microsoft Store или политику организации управляется отдельно. Сохраните XML, чтобы сверить состав после обновления или восстановления через «Открыть XML».\n\n"+
-                "Сейчас исключены\n"+string.Join(", ",plan.Excluded)+current);
-        }
-        async void BeginInstall() {
-            if(conflict!=null) {Report(conflict,true);return;}
-            if(busy || plan.Mask==0) return;
-            if(!Windows) {Report("Установка доступна только в Windows.",true);return;}
-            busy=true;RefreshState();
-            try {
-                var start=new ProcessStartInfo(Application.ExecutablePath,plan.Arguments){UseShellExecute=true,Verb="runas",
-                    WorkingDirectory=Environment.SystemDirectory,ErrorDialog=false};
-                using(var child=Process.Start(start)) {
-                    await Task.Run(()=>child.WaitForExit());
-                    if(child.ExitCode!=0) return;
-                }
-                var inv=Inventory.Scan();
-                var notes=inv.Check(plan);
-                if(inv.Found && inv.Product==plan.Product && inv.Bits==plan.Bits) plan.Existing=true;
-                conflict=inv.Conflict;
-                Backdrop();
-                if(notes.Count==0) Report("Состав Microsoft 365 проверен.\n\n"+plan.Selected+"\n\nИсключения сохранены в Office. Автообновления включены.");
-                else Report("Установщик завершил работу, но проверка выявила следующее.\n\n"+string.Join("\n",notes),true);
-            } catch(System.ComponentModel.Win32Exception ex) {if(ex.NativeErrorCode!=1223) Report(ex.Message,true);}
-            catch(Exception ex) {Report(ex.Message,true);}
-            finally {busy=false;RefreshState();}
+                "Сейчас исключены\n"+ExcludedNames(plan)+current,false,"Обновления Office");
         }
         protected override void Dispose(bool disposing) {
             if(disposing) {
+                animation.Dispose();
                 hint.Dispose();
                 foreach(var image in images.Values) image.Dispose();
                 if(BackgroundImage!=null) {var old=BackgroundImage;BackgroundImage=null;old.Dispose();}
