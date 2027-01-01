@@ -1,0 +1,43 @@
+name: Ошибка / Bug report
+description: Установка, загрузка, обновления или интерфейс / Setup, downloads, updates or UI
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Публичная заявка.** Уберите ключи, адреса, имена и идентификаторы. Не прикладывайте полные логи.
+        **Public issue.** Remove keys, addresses, names and identifiers. Do not attach full logs.
+  - type: input
+    id: version
+    attributes:
+      label: Версия 365 Installer / Utility version
+      placeholder: "1.2.1"
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Windows, Office, x86 / x64
+      placeholder: Windows 11, Personal & Family, 64-bit, RU
+    validations:
+      required: true
+  - type: dropdown
+    id: stage
+    attributes:
+      label: Этап / Stage
+      options:
+        - Интерфейс / UI
+        - Загрузка / Download
+        - Подключение образа / Mount image
+        - Установка / Setup
+        - Обновление Office / Office update
+        - XML
+        - Другое / Other
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Шаги, ожидаемый и фактический результат / Steps, expected and actual result
+      description: Укажите выбранные приложения, источник и код ошибки / Include your apps, source and error code
+    validations:
+      required: true

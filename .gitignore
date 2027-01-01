@@ -1,1 +1,8 @@
 dist/
+.vs/
+*.user
+*.log
+*.img
+*.iso
+*.part
+*.part.info
